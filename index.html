@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meu Radar de Concursos</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
+    h1 { font-size: 1.4rem; margin-bottom: 12px; color: #38bdf8; }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; }
+    .tab { background: #1e293b; border: none; color: #94a3b8; padding: 8px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .tab.active { background: #38bdf8; color: #0f172a; }
+    .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 12px; border-left: 4px solid #38bdf8; }
+    .badge { font-size: 0.75rem; background: #334155; padding: 3px 8px; border-radius: 6px; }
+    .btn-fav { background: none; border: 1px solid #475569; color: #f8fafc; padding: 6px 10px; border-radius: 8px; margin-top: 10px; cursor: pointer; }
+    .btn-fav.saved { background: #eab308; color: #000; border-color: #eab308; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>🎯 Radar de Concursos</h1>
+  <div class="tabs">
+    <button class="tab active" onclick="filtrar('Todos', this)">Todos</button>
+    <button class="tab" onclick="filtrar('Engenharia Mecânica', this)">Eng. Mecânica</button>
+    <button class="tab" onclick="filtrar('Paraíba', this)">Paraíba</button>
+    <button class="tab" onclick="filtrar('Geral', this)">Geral</button>
+    <button class="tab" onclick="filtrar('Favoritos', this)">⭐ Lembretes</button>
+  </div>
+  <div id="lista">Carregando editais...</div>
+
+  <script>
+    let todosConcursos = [];
+    let favoritos = JSON.parse(localStorage.getItem('fav_concursos') || '[]');
+
+    async function carregar() {
+      try {
+        const res = await fetch('concursos.json?t=' + Date.now());
+        todosConcursos = await res.json();
+        renderizar(todosConcursos);
+      } catch (e) {
+        document.getElementById('lista').innerHTML = '<p>Aguardando primeira varredura do robô...</p>';
+      }
+    }
+
+    function toggleFav(id) {
+      if (favoritos.includes(id)) favoritos = favoritos.filter(f => f !== id);
+      else favoritos.push(id);
+      localStorage.setItem('fav_concursos', JSON.stringify(favoritos));
+      carregar();
+    }
+
+    function filtrar(cat, btn) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      if (cat === 'Todos') renderizar(todosConcursos);
+      else if (cat === 'Favoritos') renderizar(todosConcursos.filter(c => favoritos.includes(c.id)));
+      else renderizar(todosConcursos.filter(c => c.categoria === cat));
+    }
+
+    function renderizar(lista) {
+      const div = document.getElementById('lista');
+      if (!lista.length) { div.innerHTML = '<p>Nenhum concurso nesta aba ainda.</p>'; return; }
+      div.innerHTML = lista.map(c => {
+        const isFav = favoritos.includes(c.id);
+        return `
+          <div class="card">
+            <span class="badge">${c.categoria} • ${c.status}</span>
+            <h3 style="margin: 8px 0 4px 0;">${c.orgao}</h3>
+            <p style="margin: 4px 0; font-size: 0.9rem; color: #cbd5e1;">${c.cargo}</p>
+            <p style="margin: 4px 0; font-size: 0.85rem; color: #94a3b8;">💰 ${c.salario} | 📅 Prazo: ${c.prazo}</p>
+            <button class="btn-fav ${isFav ? 'saved' : ''}" onclick="toggleFav('${c.id}')">
+              ${isFav ? '⭐ Marcado para Estudar' : '☆ Salvar Lembrete'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+    carregar();
+  </script>
+</body>
+</html>
